@@ -1,0 +1,33 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          pip install ruff pytest
+          for f in worker controller gateway events dashboard; do pip install -r $f/requirements.txt; done
+      - name: Lint
+        run: ruff check .
+      - name: Unit tests (exit code 5 = no tests yet, allowed)
+        run: pytest tests/unit || [ $? -eq 5 ]
+
+  build-images:
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build all images
+        run: |
+          for s in worker controller gateway events dashboard; do
+            docker build -t mini-orch-$s:ci -f $s/Dockerfile .
+          done
+  # TODO (Day 5): publish images to a registry on pushes to main.

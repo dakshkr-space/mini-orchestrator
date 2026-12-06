@@ -1,0 +1,49 @@
+# Starts the supporting services. Worker replicas are NOT listed here:
+# the controller creates them at runtime (image worker:latest, built by scripts/start.sh).
+services:
+  events:
+    build: {context: ., dockerfile: events/Dockerfile}
+    container_name: events
+    ports: ["8003:8003"]
+    networks: [orchestrator-net]
+
+  gateway:
+    build: {context: ., dockerfile: gateway/Dockerfile}
+    container_name: gateway
+    ports: ["8080:8080"]
+    environment:
+      CONTROLLER_URL: http://controller:9000
+      EVENTS_URL: http://events:8003
+    volumes: ["./config:/app/config:ro"]
+    depends_on: [events]
+    networks: [orchestrator-net]
+
+  controller:
+    build: {context: ., dockerfile: controller/Dockerfile}
+    container_name: controller
+    ports: ["9000:9000"]
+    environment:
+      GATEWAY_URL: http://gateway:8080
+      EVENTS_URL: http://events:8003
+    volumes:
+      - ./config:/app/config:ro
+      # Lets the controller create/stop worker containers. Gives it control of the host's Docker:
+      # acceptable for a learning project, not for production (see docs/deployment.md).
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on: [events]
+    networks: [orchestrator-net]
+
+  dashboard:
+    build: {context: ., dockerfile: dashboard/Dockerfile}
+    container_name: dashboard
+    ports: ["8501:8501"]
+    environment:
+      CONTROLLER_URL: http://controller:9000
+      GATEWAY_URL: http://gateway:8080
+      EVENTS_URL: http://events:8003
+    networks: [orchestrator-net]
+
+networks:
+  orchestrator-net:
+    external: true
+    name: orchestrator-net

@@ -1,0 +1,30 @@
+# Central settings. Owner: DevOps (You). All values are STARTING GUESSES - tune after load tests.
+replicas:
+  min: 1
+  max: 5
+
+loop:
+  check_interval_seconds: 5          # how often the controller runs observe-decide-act-verify
+
+scale_up:
+  rps_per_replica: 20                # scale up if requests/sec per replica stays above this
+  latency_ms: 500                    # or average latency above this
+  cpu_percent: 70                    # or average CPU above this
+  consecutive_checks: 3              # "stays above" = this many checks in a row
+
+scale_down:
+  rps_per_replica: 5                 # scale down if requests/sec per replica stays below this
+  cooldown_seconds: 60               # ...for at least this long
+
+health:
+  check_interval_seconds: 3
+  timeout_seconds: 2
+  failure_threshold: 3               # consecutive failures before replacing a replica
+
+worker:
+  image: worker:latest
+  network: orchestrator-net
+  label: app=worker
+  port: 8000
+  cpu_limit: 0.5                     # CPUs per worker
+  memory_limit: 128m
