@@ -98,7 +98,8 @@ def decide_action(
 
 
 
-    // python3 -m py_compile controller/policy.py
+    """ python3 -m py_compile controller/policy.py
 
-    // ython3 -c "from controller.policy import decide_action; print(decide_action(100, 4, 200, 50, 3, 10, 1, 5, 20, 500, 70, 3, 5, 60))"
+    // python3 -c "from controller.policy import decide_action; print(decide_action(100, 4, 200, 50, 3, 10, 1, 5, 20, 500, 70, 3, 5, 60))"
 scale_up
+"""
