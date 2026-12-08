@@ -67,3 +67,15 @@ hide this.
   Member 4 / DevOps - needs to be fixed on their branch too.
 - `tests/results/` all five tests stay "Blocked" until both blockers are fixed; then re-run in the
   order of TEST_PLAN.md (1, 2, 3, 4, 5).
+
+## Update 2026-12-09 - Member 2's worker branch landed
+
+- `bhanu/worker-dockermanager` pushed: `DockerManager` (start/stop/remove/list/inspect/CPU stats),
+  worker API with `/health`, `/fail`, `/recover`, `/burn`, and `worker/Dockerfile`.
+- Verified on that branch: `pytest docker_manager/tests` -> 20 passed, `ruff` clean.
+- `scripts/start.sh` already builds `worker:latest`, so no infrastructure change is needed.
+- **Blocker 2 is now resolved in code.** Blocker 1 stands: the controller container still starts
+  `controller/api.py`, and `controller/main.py` still uses `get_fake_metrics()` and never calls
+  `DockerManager`. Scaling therefore still cannot be tested.
+- Five tests remain Blocked. They can all run as soon as the controller loop is wired to the
+  gateway metrics and `DockerManager`. Owner: Antar.
