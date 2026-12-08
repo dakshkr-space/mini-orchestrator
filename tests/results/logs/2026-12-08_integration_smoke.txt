@@ -1,0 +1,24 @@
+# Integration smoke test - 2026-12-09T00:06:29+05:30
+## docker ps
+NAMES        STATUS          PORTS
+controller   Up 16 minutes   0.0.0.0:9000->9000/tcp, [::]:9000->9000/tcp
+gateway      Up 16 minutes   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+events       Up 16 minutes   0.0.0.0:8003->8003/tcp, [::]:8003->8003/tcp
+dashboard    Up 16 minutes   0.0.0.0:8501->8501/tcp, [::]:8501->8501/tcp
+## worker containers
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+## GET localhost:8501/health
+{"status":"ok"}
+HTTP 200
+## GET localhost:8501/api/summary
+{"controller":{"desired":0,"actual":0,"replicas":[]},"load":{"rps":0.0,"latency_ms":0.0,"p95_latency_ms":0.0,"errors":0,"total_requests":0},"share":[],"events":[]}
+HTTP 200
+## GET localhost:9000/status
+{"desired":0,"actual":0,"replicas":[]}
+HTTP 200
+## GET localhost:9000/replicas
+[]
+HTTP 200
+## GET localhost:8080/api/work
+{"error":"no healthy replicas"}
+HTTP 503
