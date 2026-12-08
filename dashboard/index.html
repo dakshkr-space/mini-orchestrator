@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Orchestrator Dashboard</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1c1f24; --muted: #6b7280;
+    --line: #e5e7eb; --good: #16a34a; --bad: #dc2626; --bar: #3b82f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14161a; --card: #1d2026; --text: #e8eaed; --muted: #9aa0a6; --line: #2d3139; }
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 13px; margin: 0 0 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .muted { color: var(--muted); }
+  #banner { background: var(--bad); color: #fff; padding: 8px 12px; border-radius: 8px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .wide { grid-column: 1 / -1; }
+  .counts { font-size: 15px; margin-bottom: 12px; }
+  .counts b { font-size: 22px; }
+  .replica { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .dot.ok { background: var(--good); }
+  .dot.down { background: var(--bad); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; }
+  .tile .num { font-size: 22px; font-weight: 600; }
+  .tile .lbl { font-size: 12px; color: var(--muted); }
+  .share-row { margin-bottom: 10px; }
+  .share-top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .track { background: var(--line); border-radius: 6px; height: 10px; overflow: hidden; }
+  .fill { background: var(--bar); height: 100%; }
+  .event { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .event .t { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; color: #fff; white-space: nowrap; }
+  .scale_up { background: #16a34a; } .scale_down { background: #2563eb; }
+  .unhealthy { background: #ea580c; } .restart { background: #7c3aed; }
+  .replaced { background: #0d9488; } .failure { background: #dc2626; }
+  .data { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Mini Orchestrator</h1>
+    <span class="muted" id="updated">connecting...</span>
+  </header>
+  <div id="banner" hidden>Dashboard backend unreachable. Retrying...</div>
+
+  <div class="grid">
+    <section class="card"><h2>Replicas</h2><div id="replicas"></div></section>
+    <section class="card"><h2>Load</h2><div id="load"></div></section>
+    <section class="card"><h2>Request share (last 10 s)</h2><div id="share"></div></section>
+    <section class="card wide"><h2>Events (newest first)</h2><div id="events"></div></section>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (n) => Number(n || 0).toFixed(1);
+  const UNAVAILABLE = '<p class="muted">unavailable</p>';
+
+  function renderReplicas(c) {
+    if (!c) return UNAVAILABLE;
+    let html = `<div class="counts">Desired <b>${esc(c.desired)}</b> &middot; Actual <b>${esc(c.actual)}</b></div>`;
+    if (c.replicas.length === 0) return html + '<p class="muted">no replicas</p>';
+    for (const r of c.replicas) {
+      html += `<div class="replica">
+        <span class="dot ${r.healthy ? "ok" : "down"}"></span>
+        <b>${esc(r.name)}</b>
+        <span class="muted">${esc(r.address)}:${esc(r.port)}</span>
+        <span style="margin-left:auto">${r.healthy ? "healthy" : "unhealthy"}</span>
+      </div>`;
+    }
+    return html;
+  }
+
+  function renderLoad(l) {
+    if (!l) return UNAVAILABLE;
+    const tile = (value, label) =>
+      `<div class="tile"><div class="num">${value}</div><div class="lbl">${label}</div></div>`;
+    return `<div class="tiles">
+      ${tile(num(l.rps), "requests / sec")}
+      ${tile(num(l.latency_ms) + " ms", "avg latency")}
+      ${tile(num(l.p95_latency_ms) + " ms", "p95 latency")}
+      ${tile(esc(l.errors), "errors (total)")}
+      ${tile(esc(l.total_requests), "requests (total)")}
+    </div>`;
+  }
+
+  function renderShare(s) {
+    if (s === null) return UNAVAILABLE;
+    if (s.length === 0) return '<p class="muted">no traffic in the last 10 seconds</p>';
+    return s.map((r) => `<div class="share-row">
+      <div class="share-top"><span>${esc(r.name)}</span>
+        <span>${esc(r.percent)}% <span class="muted">(${esc(r.rps)} rps)</span></span></div>
+      <div class="track"><div class="fill" style="width:${Math.min(100, Number(r.percent) || 0)}%"></div></div>
+    </div>`).join("");
+  }
+
+  function renderEvents(list) {
+    if (list === null) return UNAVAILABLE;
+    if (list.length === 0) return '<p class="muted">no events yet</p>';
+    return list.map((e) => {
+      const t = new Date(e.time).toLocaleTimeString();
+      const data = e.data == null ? "" : ` <span class="data">${esc(JSON.stringify(e.data))}</span>`;
+      return `<div class="event">
+        <span class="t">${esc(t)}</span>
+        <span class="badge ${esc(String(e.type).toLowerCase())}">${esc(e.type)}</span>
+        <span>${esc(e.message)}${data}</span>
+      </div>`;
+    }).join("");
+  }
+
+  let busy = false;
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    try {
+      const res = await fetch("/api/summary");
+      if (!res.ok) throw new Error("bad response");
+      const d = await res.json();
+      $("replicas").innerHTML = renderReplicas(d.controller);
+      $("load").innerHTML = renderLoad(d.load);
+      $("share").innerHTML = renderShare(d.share);
+      $("events").innerHTML = renderEvents(d.events);
+      $("banner").hidden = true;
+      $("updated").textContent = "updated " + new Date().toLocaleTimeString();
+    } catch (err) {
+      $("banner").hidden = false;
+    } finally {
+      busy = false;
+    }
+  }
+
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+</body>
+</html>
