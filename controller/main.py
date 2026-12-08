@@ -4,43 +4,28 @@ Each cycle: OBSERVE -> DECIDE -> ACT -> VERIFY.
 """
 
 import time
+import httpx
 
 from config.loader import load_settings
 from controller.policy import decide_action, is_high_load
-
-
-def get_fake_metrics(cycle_number: int) -> dict:
-    """Generate fake system metrics for Day 1 testing."""
-
-    if cycle_number <= 8:
-        return {
-            "total_rps": 100,
-            "latency_ms": 300,
-            "cpu_percent": 50,
-        }
-
-    return {
-        "total_rps": 4,
-        "latency_ms": 100,
-        "cpu_percent": 20,
-    }
+from controller.gateway_client import fetch_gateway_metrics
 
 
 def run_loop() -> None:
 
-    # Load configuration from settings.yaml
+    # Load configuration.
     settings = load_settings()
 
-    # Initial system state
+    # Initial system state.
     current_replicas = settings["replicas"]["min"]
 
-    # Track consecutive high-load checks
+    # Track consecutive high-load checks.
     high_load_checks = 0
 
-    # Remember when the last scaling operation happened
+    # Remember the last scaling operation.
     last_scale_time = 0.0
 
-    # Read the interval between controller cycles
+    # Time between controller cycles.
     check_interval = settings["loop"]["check_interval_seconds"]
 
     cycle_number = 0
@@ -53,26 +38,32 @@ def run_loop() -> None:
 
         print(f"\n========== CYCLE {cycle_number} ==========")
 
-        # ---------------------------------
-        # 1. OBSERVE
-        # ---------------------------------
+        # OBSERVE: Fetch actual metrics from Gateway.
+        try:
+            metrics = fetch_gateway_metrics()
 
-        metrics = get_fake_metrics(cycle_number)
+            total_rps = metrics["total_rps"]
+            latency_ms = metrics["latency_ms"]
 
-        total_rps = metrics["total_rps"]
-        latency_ms = metrics["latency_ms"]
-        cpu_percent = metrics["cpu_percent"]
+        except (httpx.HTTPError, KeyError, ValueError, TypeError) as error:
+            print("\n[OBSERVE]")
+            print(f"Could not obtain valid Gateway metrics: {error}")
+            print("Skipping this cycle.")
+
+            time.sleep(check_interval)
+            continue
+
+        # Gateway does not currently provide CPU metrics.
+        # We will integrate real CPU usage later.
+        cpu_percent = 0.0
 
         print("\n[OBSERVE]")
         print(f"Total RPS: {total_rps}")
         print(f"Latency: {latency_ms} ms")
         print(f"CPU: {cpu_percent}%")
-        print(f"Current replicas: {current_replicas}")
+        print(f"Current simulated replicas: {current_replicas}")
 
-        # ---------------------------------
-        # 2. DECIDE
-        # ---------------------------------
-
+        # DECIDE
         scale_up = settings["scale_up"]
         scale_down = settings["scale_down"]
 
@@ -116,41 +107,27 @@ def run_loop() -> None:
         print(f"Consecutive high-load checks: {high_load_checks}")
         print(f"Decision: {action}")
 
-        # ---------------------------------
-        # 3. ACT
-        # ---------------------------------
-
-        print("\n[ACT]")
-
+        # ACT: Still simulated until DockerManager is available.
         if action == "scale_up":
-
             current_replicas += 1
             last_scale_time = current_time
             high_load_checks = 0
-
             print("Simulated scale UP: added one replica.")
 
         elif action == "scale_down":
-
             current_replicas -= 1
             last_scale_time = current_time
-
             print("Simulated scale DOWN: removed one replica.")
 
         else:
-
             print("No scaling operation required.")
 
-        # ---------------------------------
-        # 4. VERIFY
-        # ---------------------------------
-
+        # VERIFY: Currently simulated.
         print("\n[VERIFY]")
         print(f"Actual simulated replicas: {current_replicas}")
 
         print("\nCycle completed.")
 
-        # Wait before starting the next cycle
         time.sleep(check_interval)
 
 

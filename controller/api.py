@@ -1,5 +1,8 @@
-"""Controller status API - Owner: Antar. STARTER: returns empty data so other parts can connect."""
+"""Controller status API - Owner: Antar."""
+
 from fastapi import FastAPI
+
+from controller.registry import replica_registry
 
 app = FastAPI(title="controller")
 
@@ -11,9 +14,19 @@ def health():
 
 @app.get("/replicas")
 def replicas():
-    return []  # later: healthy replicas as [{"name":..., "address":..., "port":...}]
+    """Return only healthy workers to the Gateway."""
+
+    return replica_registry.get_healthy()
 
 
 @app.get("/status")
 def status():
-    return {"desired": 0, "actual": 0, "replicas": []}
+    """Return information about all registered workers."""
+
+    all_replicas = replica_registry.get_all()
+
+    return {
+        "desired": 0,
+        "actual": len(all_replicas),
+        "replicas": all_replicas
+    }
