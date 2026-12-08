@@ -79,3 +79,22 @@ hide this.
   `DockerManager`. Scaling therefore still cannot be tested.
 - Five tests remain Blocked. They can all run as soon as the controller loop is wired to the
   gateway metrics and `DockerManager`. Owner: Antar.
+
+## Replica lifecycle verified against Docker (2026-12-09)
+
+`python -m docker_manager.demo` on the merged tree:
+
+| Step | Result |
+|---|---|
+| Start | `worker-1` created, status `running`, host port 32771 |
+| Inspect | `running: true`, `exit_code: 0` |
+| CPU | 0.1% |
+| List | 1 replica returned |
+| Stop | `is_running -> false` |
+| Remove | 0 replicas returned |
+
+Full output: `logs/2026-12-09_docker_manager_demo.txt`.
+
+Replicas can genuinely be created, measured and destroyed on real Docker. What is still missing is
+only the controller calling `DockerManager`, so tests 1-5 stay Blocked until the loop is wired - but
+no longer because the container layer is a stub. DockerManager unit tests: 20 passed, ruff clean.

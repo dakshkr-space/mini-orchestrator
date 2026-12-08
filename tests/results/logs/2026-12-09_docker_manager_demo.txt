@@ -1,0 +1,10 @@
+Starting a replica...
+{'name': 'worker-1', 'address': 'worker-1', 'port': 8000, 'host_port': 32771, 'status': 'running'}
+running?       True
+inspect:       {'name': 'worker-1', 'status': 'running', 'running': True, 'started_at': '2026-12-08T19:31:34.343551221Z', 'exit_code': 0, 'host_port': 32771}
+cpu %:         0.1
+all replicas:  [{'name': 'worker-1', 'address': 'worker-1', 'port': 8000, 'host_port': 32771, 'status': 'running'}]
+Stopping...
+running?       False
+Removing...
+all replicas:  []
