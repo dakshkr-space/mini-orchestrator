@@ -2,6 +2,7 @@
 
 Run from the project root:  python -m pytest docker_manager/tests -v
 """
+
 from unittest.mock import MagicMock
 
 import pytest
@@ -18,7 +19,11 @@ def make_container(name, status="running", host_port="32768"):
     c.name = name
     c.status = status
     c.attrs = {
-        "State": {"Running": status == "running", "StartedAt": "2026-12-08T10:00:00Z", "ExitCode": 0},
+        "State": {
+            "Running": status == "running",
+            "StartedAt": "2026-12-08T10:00:00Z",
+            "ExitCode": 0,
+        },
         "NetworkSettings": {"Ports": {"8000/tcp": [{"HostIp": "0.0.0.0", "HostPort": host_port}]}},
     }
     return c
@@ -41,6 +46,7 @@ def manager(client):
 
 
 # ---------- start ----------
+
 
 def test_start_replica_uses_conventions(manager, client):
     client.containers.run.return_value = make_container("worker-1")
@@ -100,6 +106,7 @@ def test_start_replica_wraps_docker_errors(manager, client):
 
 # ---------- stop / remove ----------
 
+
 def test_stop_replica(manager, client):
     c = make_container("worker-1")
     client.containers.get.side_effect = None
@@ -125,6 +132,7 @@ def test_remove_missing_replica_returns_false(manager):
 
 
 # ---------- list / inspect / is_running ----------
+
 
 def test_list_replicas_filters_by_label_and_sorts(manager, client):
     client.containers.list.return_value = [make_container("worker-2"), make_container("worker-1")]
@@ -161,9 +169,14 @@ def test_is_running_missing_container(manager):
 
 # ---------- CPU ----------
 
+
 def _stats(total, pre_total, system, pre_system, cpus=2):
     return {
-        "cpu_stats": {"cpu_usage": {"total_usage": total}, "system_cpu_usage": system, "online_cpus": cpus},
+        "cpu_stats": {
+            "cpu_usage": {"total_usage": total},
+            "system_cpu_usage": system,
+            "online_cpus": cpus,
+        },
         "precpu_stats": {"cpu_usage": {"total_usage": pre_total}, "system_cpu_usage": pre_system},
     }
 

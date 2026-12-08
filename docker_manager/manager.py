@@ -11,9 +11,10 @@ variables so nobody has to edit code if a convention changes:
     ORCH_CPU       default 0.5     (CPU limit per worker, in cores)
     ORCH_MEM       default "128m"  (memory limit per worker)
 """
+
 import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 NAME_PREFIX = "worker-"
 
@@ -35,6 +36,7 @@ def _not_found_exception():
 
         return NotFound
     except ImportError:  # only when docker SDK is absent (tests use fakes)
+
         class NotFound(Exception):
             pass
 
@@ -45,20 +47,20 @@ class DockerManager:
     def __init__(
         self,
         client=None,
-        network: Optional[str] = None,
-        image: Optional[str] = None,
-        label: Optional[str] = None,
-        port: Optional[int] = None,
-        cpu_limit: Optional[float] = None,
-        mem_limit: Optional[str] = None,
+        network: str | None = None,
+        image: str | None = None,
+        label: str | None = None,
+        port: int | None = None,
+        cpu_limit: float | None = None,
+        mem_limit: str | None = None,
     ):
         self.client = client or _default_client()
         self.network = network or os.getenv("ORCH_NETWORK", "orchestrator-net")
         self.image = image or os.getenv("ORCH_IMAGE", "worker:latest")
         label = label or os.getenv("ORCH_LABEL", "app=worker")
         self.label_key, self.label_value = label.split("=", 1)
-        self.port = int(port or os.getenv("ORCH_PORT", 8000))
-        self.cpu_limit = float(cpu_limit or os.getenv("ORCH_CPU", 0.5))
+        self.port = int(port or os.getenv("ORCH_PORT", "8000"))
+        self.cpu_limit = float(cpu_limit or os.getenv("ORCH_CPU", "0.5"))
         self.mem_limit = mem_limit or os.getenv("ORCH_MEM", "128m")
         self._NotFound = _not_found_exception()
 
@@ -91,7 +93,7 @@ class DockerManager:
         if not self.client.networks.list(names=[self.network]):
             self.client.networks.create(self.network, driver="bridge")
 
-    def _host_port(self, container) -> Optional[int]:
+    def _host_port(self, container) -> int | None:
         """Host port Docker assigned to the worker port, or None."""
         try:
             container.reload()
@@ -104,7 +106,7 @@ class DockerManager:
 
     # ---------- public interface (agreed with the controller) ----------
 
-    def start_replica(self, name: Optional[str] = None) -> Dict[str, Any]:
+    def start_replica(self, name: str | None = None) -> dict[str, Any]:
         """Start a worker container. If name is None, picks the next free worker-N.
 
         Reuses an existing stopped container with that name; refuses if it is already running.
@@ -165,7 +167,7 @@ class DockerManager:
             raise ReplicaError(f"could not remove {name}: {exc}") from exc
         return True
 
-    def list_replicas(self, include_stopped: bool = False) -> List[Dict[str, Any]]:
+    def list_replicas(self, include_stopped: bool = False) -> list[dict[str, Any]]:
         """List worker containers carrying our label."""
         containers = self.client.containers.list(
             all=include_stopped, filters={"label": self._label_filter}
@@ -182,7 +184,7 @@ class DockerManager:
         ]
         return sorted(replicas, key=lambda r: r["name"])
 
-    def inspect_replica(self, name: str) -> Optional[Dict[str, Any]]:
+    def inspect_replica(self, name: str) -> dict[str, Any] | None:
         """Details for one replica, or None if it does not exist."""
         container = self._get(name)
         if container is None:
@@ -216,12 +218,12 @@ class DockerManager:
             return 0.0
         try:
             stats = container.stats(stream=False)
-        except Exception:
+        except Exception:  # noqa: BLE001
             return 0.0
         return self.cpu_percent_from_stats(stats)
 
     @staticmethod
-    def cpu_percent_from_stats(stats: Dict[str, Any]) -> float:
+    def cpu_percent_from_stats(stats: dict[str, Any]) -> float:
         try:
             cpu = stats["cpu_stats"]
             pre = stats["precpu_stats"]

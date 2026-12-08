@@ -5,6 +5,7 @@ Needs: Docker running, `pip install docker`, and the worker image built:
 Run from the project root:
     python -m docker_manager.demo
 """
+
 import time
 
 from docker_manager import DockerManager
