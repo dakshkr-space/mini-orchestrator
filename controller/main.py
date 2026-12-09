@@ -11,7 +11,7 @@ from controller.policy import decide_action, is_high_load
 from controller.gateway_client import fetch_gateway_metrics
 
 
-def run_loop() -> None:
+def run_loop(stop_event=None) -> None:
 
     # Load configuration.
     settings = load_settings()
@@ -32,7 +32,7 @@ def run_loop() -> None:
 
     print("Controller started!")
 
-    while True:
+    while stop_event is None or not stop_event.is_set():
 
         cycle_number += 1
 
