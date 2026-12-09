@@ -37,7 +37,8 @@ def build_controller(status, replicas):
                 "name": r.get("name"),
                 "address": r.get("address"),
                 "port": r.get("port"),
-                "healthy": r.get("name") in healthy_names,
+                # /status gives "healthy"; fall back to /replicas (healthy-only) if missing
+                "healthy": bool(r.get("healthy", r.get("name") in healthy_names)),
             }
             for r in items
         ],
