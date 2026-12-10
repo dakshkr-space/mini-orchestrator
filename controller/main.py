@@ -9,6 +9,8 @@ import httpx
 from config.loader import load_settings
 from controller.policy import decide_action, is_high_load
 from controller.gateway_client import fetch_gateway_metrics
+from controller.registry import replica_registry
+from docker_manager import DockerManager, ReplicaError
 
 
 def run_loop(stop_event=None) -> None:
@@ -16,8 +18,60 @@ def run_loop(stop_event=None) -> None:
     # Load configuration.
     settings = load_settings()
 
-    # Initial system state.
-    current_replicas = settings["replicas"]["min"]
+    # Initialize DockerManager using worker configuration.
+    worker_config = settings["worker"]
+
+    docker_manager = DockerManager(
+        network=worker_config["network"],
+        image=worker_config["image"],
+        label=worker_config["label"],
+        port=worker_config["port"],
+        cpu_limit=worker_config["cpu_limit"],
+        mem_limit=worker_config["memory_limit"],
+    )
+
+    # Discover existing running Worker containers.
+    replicas = docker_manager.list_replicas()
+
+
+    # Get actual replica count.
+    current_replicas = len(replicas)
+
+    print(f"Discovered {current_replicas} running Worker replicas.")
+
+    # Bootstrap: ensure minimum replicas are available.
+    min_replicas = settings["replicas"]["min"]
+
+    while current_replicas < min_replicas:
+
+        try:
+            info = docker_manager.start_replica()
+
+            replica_registry.register(
+              info["name"],
+              info["address"],
+              info["port"]
+        )
+
+            current_replicas += 1
+
+            print(f"Bootstrap: started {info['name']}")
+
+        except ReplicaError as error:
+            print(f"Bootstrap failed: {error}")
+            break
+    
+
+    replicas = docker_manager.list_replicas()
+
+    # Synchronize Docker containers with ReplicaRegistry.
+    for replica in replicas:
+        replica_registry.register(
+            replica["name"],
+            replica["address"],
+            replica["port"]
+        )
+
 
     # Track consecutive high-load checks.
     high_load_checks = 0
@@ -35,10 +89,59 @@ def run_loop(stop_event=None) -> None:
     while stop_event is None or not stop_event.is_set():
 
         cycle_number += 1
+        
+        # Refresh actual replica count from Docker.
+        replicas = docker_manager.list_replicas()
+        current_replicas = len(replicas)
+
+
+
 
         print(f"\n========== CYCLE {cycle_number} ==========")
 
-        # OBSERVE: Fetch actual metrics from Gateway.
+        
+
+        # Gateway does not currently provide CPU metrics.
+        # We will integrate real CPU usage later.
+        cpu_percent = 0.0
+
+        
+        # Handle zero running replicas. This is done if the initial bootstrapping fails due to failure of worker image building...Also if any worker crashes while run loop executes and it goes below min it restores it....
+        if current_replicas < min_replicas:
+
+            print("\n[OBSERVE]")
+            print("Replica count below minimum")
+            print("Attempting to restore minimum replicas...")
+
+            min_replicas = settings["replicas"]["min"]
+
+            while current_replicas < min_replicas:
+                try:
+                  info = docker_manager.start_replica()
+
+                  replica_registry.register(
+                  info["name"],
+                  info["address"],
+                  info["port"]
+            )
+
+                  current_replicas += 1
+
+                  print(f"Recovery: started {info['name']}")
+
+                except ReplicaError as error:
+                  print(f"Recovery failed: {error}")
+                  break
+
+            if stop_event is None:
+              time.sleep(check_interval)
+            else:
+              stop_event.wait(check_interval)
+
+            continue
+
+
+        # OBSERVE: Fetch metrics from Gateway.
         try:
             metrics = fetch_gateway_metrics()
 
@@ -46,22 +149,23 @@ def run_loop(stop_event=None) -> None:
             latency_ms = metrics["latency_ms"]
 
         except (httpx.HTTPError, KeyError, ValueError, TypeError) as error:
+
             print("\n[OBSERVE]")
             print(f"Could not obtain valid Gateway metrics: {error}")
             print("Skipping this cycle.")
 
-            time.sleep(check_interval)
-            continue
+            if stop_event is None:
+                time.sleep(check_interval)
+            else:
+                stop_event.wait(check_interval)
 
-        # Gateway does not currently provide CPU metrics.
-        # We will integrate real CPU usage later.
-        cpu_percent = 0.0
+            continue
 
         print("\n[OBSERVE]")
         print(f"Total RPS: {total_rps}")
         print(f"Latency: {latency_ms} ms")
         print(f"CPU: {cpu_percent}%")
-        print(f"Current simulated replicas: {current_replicas}")
+        print(f"Current replicas: {current_replicas}")
 
         # DECIDE
         scale_up = settings["scale_up"]
@@ -107,28 +211,72 @@ def run_loop(stop_event=None) -> None:
         print(f"Consecutive high-load checks: {high_load_checks}")
         print(f"Decision: {action}")
 
-        # ACT: Still simulated until DockerManager is available.
+        # ACT: Perform actual Docker operations.
         if action == "scale_up":
-            current_replicas += 1
-            last_scale_time = current_time
-            high_load_checks = 0
-            print("Simulated scale UP: added one replica.")
+
+            try:
+                info = docker_manager.start_replica()
+
+                replica_registry.register(
+                    info["name"],
+                    info["address"],
+                    info["port"]
+                )
+
+                last_scale_time = current_time
+                high_load_checks = 0
+
+                print(f"Scale UP successful: started {info['name']}")
+
+            except ReplicaError as error:
+                print(f"Scale UP failed: {error}")
 
         elif action == "scale_down":
-            current_replicas -= 1
-            last_scale_time = current_time
-            print("Simulated scale DOWN: removed one replica.")
+
+            try:
+                replicas = docker_manager.list_replicas()
+
+                if len(replicas) > settings["replicas"]["min"]:
+
+                    replica = replicas[-1]
+                    name = replica["name"]
+
+                    docker_manager.stop_replica(name)
+                    docker_manager.remove_replica(name)
+
+                    replica_registry.remove(name)
+
+                    last_scale_time = current_time
+
+                    print(f"Scale DOWN successful: removed {name}")
+
+                else:
+                    print("Scale DOWN skipped: minimum replica limit reached.")
+
+            except ReplicaError as error:
+                print(f"Scale DOWN failed: {error}")
 
         else:
             print("No scaling operation required.")
 
-        # VERIFY: Currently simulated.
+        # VERIFY: Check actual Docker containers.
         print("\n[VERIFY]")
-        print(f"Actual simulated replicas: {current_replicas}")
+
+        actual_replicas = docker_manager.list_replicas()
+
+        current_replicas = len(actual_replicas)
+
+        print(f"Actual running replicas: {current_replicas}")
+
+        for replica in actual_replicas:
+            print(f"  - {replica['name']}: {replica['status']}")
 
         print("\nCycle completed.")
 
-        time.sleep(check_interval)
+        if stop_event is None:
+            time.sleep(check_interval)
+        else:
+            stop_event.wait(check_interval)
 
 
 if __name__ == "__main__":
