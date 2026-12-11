@@ -1,8 +1,8 @@
 """Client for communicating with the Events service."""
 
 import os
-import httpx
 
+import httpx
 
 # Read Events service address from environment variables.
 EVENTS_URL = os.getenv(

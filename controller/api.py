@@ -5,10 +5,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from controller.registry import replica_registry
-from controller.main import run_loop
 from config.loader import load_settings
-
+from controller.main import run_loop
+from controller.registry import replica_registry
 
 # Create a stop signal for the background thread.
 stop_event = threading.Event()

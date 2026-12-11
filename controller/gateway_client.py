@@ -1,8 +1,8 @@
 """Client for communicating with the Gateway."""
 
 import os
-import httpx
 
+import httpx
 
 # Read Gateway address from environment variables.
 GATEWAY_URL = os.getenv(

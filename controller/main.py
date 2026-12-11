@@ -4,15 +4,16 @@ Each cycle: OBSERVE -> DECIDE -> ACT -> VERIFY.
 """
 
 import time
+
 import httpx
 
 from config.loader import load_settings
-from controller.policy import decide_action, is_high_load
-from controller.gateway_client import fetch_gateway_metrics
-from controller.registry import replica_registry
 from controller.events_client import send_event
-from docker_manager import DockerManager, ReplicaError
+from controller.gateway_client import fetch_gateway_metrics
 from controller.health import HealthTracker
+from controller.policy import decide_action, is_high_load
+from controller.registry import replica_registry
+from docker_manager import DockerManager, ReplicaError
 
 
 def run_loop(stop_event=None) -> None:
