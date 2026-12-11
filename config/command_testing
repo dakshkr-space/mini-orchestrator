@@ -1,0 +1,55 @@
+ docker compose up -d events gateway controller .....  it starts the mentioned containers
+
+docker compose ps ....displays status of any container...
+
+curl http://localhost:8080/api/work .... sends a request to the worker...
+
+docker compose logs -f controller 
+
+docker stop worker-n ....to stop a worker...it can be used to stop the minimum worker so that minimum no of workers maintenance test can be carried out...
+
+docker compose exec controller python -c "import urllib.request; req=urllib.request.Request('http://worker-6:8000/fail', method='POST'); print(urllib.request.urlopen(req).read().decode())"
+
+.... to mark a particular worker unhealthy...can be used for ensuring replacement...
+
+
+
+python3 - <<'PY'
+import httpx
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+URL = "http://localhost:8080/api/work"
+DURATION = 60
+MAX_WORKERS = 30
+
+successful = 0
+failed = 0
+start_time = time.time()
+
+def send_request():
+    try:
+        response = httpx.get(URL, timeout=10)
+        return response.status_code == 200
+    except Exception:
+        return False
+
+print("Starting 1-minute traffic generation...")
+
+with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+    while time.time() - start_time < DURATION:
+        results = list(executor.map(lambda _: send_request(), range(30)))
+        successful += sum(results)
+        failed += len(results) - sum(results)
+
+print("\n========== TRAFFIC SUMMARY ==========")
+print("Duration: 60 seconds")
+print("Successful requests:", successful)
+print("Failed requests:", failed)
+print("Total requests:", successful + failed)
+print("=====================================")
+PY
+
+
+.....to send a large no of requests..
+
