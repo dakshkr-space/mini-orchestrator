@@ -10,6 +10,7 @@ from config.loader import load_settings
 from controller.policy import decide_action, is_high_load
 from controller.gateway_client import fetch_gateway_metrics
 from controller.registry import replica_registry
+from controller.events_client import send_event
 from docker_manager import DockerManager, ReplicaError
 
 
@@ -228,8 +229,22 @@ def run_loop(stop_event=None) -> None:
 
                 print(f"Scale UP successful: started {info['name']}")
 
+                send_event(
+                    "SCALE_UP",
+                    f"Started new replica: {info['name']}",
+                    {
+                     "replica": info["name"],
+                     "replicas": current_replicas + 1,
+                    },
+                )
+
             except ReplicaError as error:
                 print(f"Scale UP failed: {error}")
+                send_event(
+                 "FAILURE",
+                 f"Scale UP failed: {error}",
+                 {"operation": "scale_up"},
+                )
 
         elif action == "scale_down":
 
@@ -250,11 +265,25 @@ def run_loop(stop_event=None) -> None:
 
                     print(f"Scale DOWN successful: removed {name}")
 
+                    send_event(
+                       "SCALE_DOWN",
+                       f"Removed replica: {name}",
+                       {
+                        "replica": name,
+                        "replicas": len(replicas) - 1,
+                       },
+                    )
+
                 else:
                     print("Scale DOWN skipped: minimum replica limit reached.")
 
             except ReplicaError as error:
                 print(f"Scale DOWN failed: {error}")
+                send_event(
+                 "FAILURE",
+                 f"Scale DOWN failed: {error}",
+                {"operation": "scale_down"},
+              )
 
         else:
             print("No scaling operation required.")
