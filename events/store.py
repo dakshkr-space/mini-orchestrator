@@ -34,7 +34,16 @@ def get_events(type=None, limit=50):
             return []
         with open(EVENTS_FILE) as f:
             lines = f.readlines()
-    events = [json.loads(line) for line in lines if line.strip()]
+    events = []
+
+    for line in lines:
+      if not line.strip():
+        continue
+
+      try:
+        events.append(json.loads(line))
+      except json.JSONDecodeError:
+        continue
     if type is not None:
         events = [e for e in events if e["type"] == type]
     events.reverse()
