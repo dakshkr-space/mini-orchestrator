@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from controller.registry import replica_registry
 from controller.main import run_loop
+from config.loader import load_settings
 
 
 # Create a stop signal for the background thread.
@@ -62,11 +63,11 @@ def replicas():
 @app.get("/status")
 def status():
     """Return information about all registered workers."""
-
+    settings = load_settings()
     all_replicas = replica_registry.get_all()
 
     return {
-        "desired": 0,
+        "desired": settings["replicas"]["min"],
         "actual": len(all_replicas),
         "replicas": all_replicas
     }
