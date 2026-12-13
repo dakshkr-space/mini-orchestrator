@@ -55,7 +55,7 @@ def run_loop(stop_event=None) -> None:
               info["address"],
               info["port"]
         )
-
+            print("REGISTERED REPLICA:", replica_registry.get_all())
             current_replicas += 1
 
             print(f"Bootstrap: started {info['name']}")
@@ -106,6 +106,19 @@ def run_loop(stop_event=None) -> None:
         # Refresh actual replica count from Docker.
         replicas = docker_manager.list_replicas()
         current_replicas = len(replicas)
+
+        # Reconcile registry with actual Docker containers....this is done coz list_replicas only returns working containers...therefore the stopped workers remain in registry as true and dont get a chance to update their status...therefore they are removed from the registry....
+        all_replicas = docker_manager.list_replicas(include_stopped=True)
+
+        running_names = {r["name"] for r in replicas}
+
+        for registered in replica_registry.get_all():
+          name = registered["name"]
+
+        if name not in running_names:
+          print(f"REMOVING STALE REPLICA FROM REGISTRY: {name}")
+          replica_registry.remove(name)
+          health_tracker.remove_replica(name)
 
 
         # HEALTH MONITORING
@@ -198,8 +211,10 @@ def run_loop(stop_event=None) -> None:
                   new_address,
                   new_port
         )
-
+                print("REGISTERED REPLICA:", replica_registry.get_all())
                 replica_registry.set_health(new_name, True)
+
+                print("REGISTRY AFTER HEALTH CHECK:", replica_registry.get_all())
 
                 print(f"Replacement {new_name} is healthy.")
 
@@ -272,10 +287,20 @@ def run_loop(stop_event=None) -> None:
                   info["address"],
                   info["port"]
             )
-
+                  print("REGISTERED REPLICA:", replica_registry.get_all())
                   current_replicas += 1
 
                   print(f"Recovery: started {info['name']}")
+
+                  send_event(
+                    "RESTART",
+                    f"Minimum replica recovery: started {info['name']}",
+                    {
+                      "replica": info["name"],
+                      "reason": "running replicas below minimum",
+                      "replicas": current_replicas,
+                    },
+                  )
 
                 except ReplicaError as error:
                   print(f"Recovery failed: {error}")
@@ -370,6 +395,7 @@ def run_loop(stop_event=None) -> None:
                     info["address"],
                     info["port"]
                 )
+                print("REGISTERED REPLICA:", replica_registry.get_all())
 
                 last_scale_time = current_time
                 high_load_checks = 0

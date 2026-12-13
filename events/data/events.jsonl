@@ -1,0 +1,2 @@
+{"id": "7ff60975", "type": "RESTART", "message": "Persistence test", "data": {"source": "test"}, "time": "2026-12-13T10:53:14.110694+00:00"}
+{"id": "9d6d3cc7", "type": "RESTART", "message": "Minimum replica recovery: started worker-11", "data": {"replica": "worker-11", "reason": "running replicas below minimum", "replicas": 1}, "time": "2026-12-13T10:55:58.768773+00:00"}
