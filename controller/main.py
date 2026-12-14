@@ -48,6 +48,12 @@ def run_loop(stop_event=None) -> None:
     while current_replicas < min_replicas:
 
         try:
+            actual_count = len(docker_manager.list_replicas())
+            max_replicas = settings["replicas"]["max"]
+
+            if actual_count >= max_replicas:
+              print("Recovery stopped: maximum replica limit reached.")
+              break
             info = docker_manager.start_replica()
 
             replica_registry.register(
@@ -63,7 +69,7 @@ def run_loop(stop_event=None) -> None:
         except ReplicaError as error:
             print(f"Bootstrap failed: {error}")
             break
-    
+
 
     replicas = docker_manager.list_replicas()
 
@@ -97,28 +103,50 @@ def run_loop(stop_event=None) -> None:
 
     cycle_number = 0
 
+    # Prevent repeated replacement attempts for the same worker.
+    replacement_retry_after = {}
+    replacement_retry_cooldown = 30
     print("Controller started!")
 
     while stop_event is None or not stop_event.is_set():
 
         cycle_number += 1
-        
+
         # Refresh actual replica count from Docker.
         replicas = docker_manager.list_replicas()
         current_replicas = len(replicas)
 
         # Reconcile registry with actual Docker containers....this is done coz list_replicas only returns working containers...therefore the stopped workers remain in registry as true and dont get a chance to update their status...therefore they are removed from the registry....
-        all_replicas = docker_manager.list_replicas(include_stopped=True)
+
 
         running_names = {r["name"] for r in replicas}
 
-        for registered in replica_registry.get_all():
+        registered_replicas = replica_registry.get_all()
+
+        registered_names = {
+            replica["name"] for replica in registered_replicas
+        }
+
+        for registered in registered_replicas:
           name = registered["name"]
 
-        if name not in running_names:
-          print(f"REMOVING STALE REPLICA FROM REGISTRY: {name}")
-          replica_registry.remove(name)
-          health_tracker.remove_replica(name)
+          if name not in running_names:
+            print(f"REMOVING STALE REPLICA FROM REGISTRY: {name}")
+            replica_registry.remove(name)
+            health_tracker.remove_replica(name)
+
+         # Register running Docker workers missing from the registry.
+        for replica in replicas:
+            name = replica["name"]
+
+            if name not in registered_names:
+                print(f"REGISTERING MISSING REPLICA: {name}")
+
+                replica_registry.register(
+                    name,
+                    replica["address"],
+                    replica["port"]
+                )
 
 
         # HEALTH MONITORING
@@ -126,149 +154,179 @@ def run_loop(stop_event=None) -> None:
 
         if current_time - last_health_check >= health_check_interval:
 
-          last_health_check = current_time
+            last_health_check = current_time
 
-          print("\n[HEALTH CHECK]")
+            print("\n[HEALTH CHECK]")
 
-          for replica in replicas:
+            for replica in replicas:
 
-            name = replica["name"]
-            address = replica["address"]
-            port = replica["port"]
-
-            try:
-              response = httpx.get(
-                f"http://{address}:{port}/health",
-                timeout=health_settings["timeout_seconds"]
-            )
-
-              healthy = response.status_code == 200
-
-            except httpx.HTTPError:
-              healthy = False
-
-            # Record this health-check result.
-            unhealthy = health_tracker.record_check(name, healthy)
-
-            # Update the replica registry.
-            replica_registry.set_health(name, healthy)
-
-            if healthy:
-              print(f"{name}: HEALTHY")
-
-            else:
-              failures = health_tracker.get_failures(name)
-
-              print(
-                f"{name}: UNHEALTHY "
-                f"({failures}/{health_settings['failure_threshold']} failures)"
-            )
-
-            if unhealthy:
-
-              print(f"WARNING: {name} is unhealthy!")
-              print(f"Attempting to replace {name}...")
-
-              replacement = None
-
-              try:
-              # 1. Start a replacement worker.
-                replacement = docker_manager.start_replica()
-
-                new_name = replacement["name"]
-                new_address = replacement["address"]
-                new_port = replacement["port"]
-
-                print(f"Started replacement: {new_name}")
-
-             # 2. Verify that the replacement is healthy.
-                replacement_healthy = False
-
-                for attempt in range(3):
-                  try:
-                    response = httpx.get(
-                    f"http://{new_address}:{new_port}/health",
-                    timeout=health_settings["timeout_seconds"]
-                )
-
-                    if response.status_code == 200:
-                      replacement_healthy = True
-                      break
-
-                  except httpx.HTTPError:
-                    pass
-
-                  time.sleep(1)
-
-                if not replacement_healthy:
-                  raise ReplicaError(
-                  f"Replacement {new_name} failed health checks"
-            )
-
-             # 3. Register the healthy replacement.
-                replica_registry.register(
-                  new_name,
-                  new_address,
-                  new_port
-        )
-                print("REGISTERED REPLICA:", replica_registry.get_all())
-                replica_registry.set_health(new_name, True)
-
-                print("REGISTRY AFTER HEALTH CHECK:", replica_registry.get_all())
-
-                print(f"Replacement {new_name} is healthy.")
+                name = replica["name"]
+                address = replica["address"]
+                port = replica["port"]
 
                 try:
-            # 4. Remove the old unhealthy worker.
-                  docker_manager.stop_replica(name)
-                  docker_manager.remove_replica(name)
+                    response = httpx.get(
+                        f"http://{address}:{port}/health",
+                        timeout=health_settings["timeout_seconds"]
+                    )
 
-                except ReplicaError:
-            # If old worker removal fails, clean up
-            # the new worker so we can retry later.
-                  replica_registry.remove(new_name)
+                    healthy = response.status_code == 200
 
-                  try:
-                    docker_manager.stop_replica(new_name)
-                    docker_manager.remove_replica(new_name)
-                  except ReplicaError:
-                    print(f"WARNING: Could not clean up {new_name}")
+                except httpx.HTTPError:
+                    healthy = False
 
-                  raise
+                # Record health-check result.
+                unhealthy = health_tracker.record_check(name, healthy)
 
-             # 5. Remove the old worker from the registry.
-                replica_registry.remove(name)
-                health_tracker.remove_replica(name)
+                # Update registry.
+                replica_registry.set_health(name, healthy)
 
-                print(
-            f"SELF-HEALING SUCCESS: "
-            f"Replaced {name} with {new_name}"
-           )
+                if healthy:
+                    print(f"{name}: HEALTHY")
 
-                send_event(
-            "FAILURE",
-            f"Replaced unhealthy replica {name} with {new_name}",
-            {
-                "old_replica": name,
-                "new_replica": new_name
-            }
-         )
+                else:
+                    failures = health_tracker.get_failures(name)
 
-              except ReplicaError as error:
-                print(f"SELF-HEALING FAILED for {name}: {error}")
+                    print(
+                        f"{name}: UNHEALTHY "
+                        f"({failures}/{health_settings['failure_threshold']} failures)"
+                    )
+
+                if not unhealthy:
+                    continue
+
+                print(f"WARNING: {name} is unhealthy!")
+
+                # Check replacement cooldown.
+                current_time = time.monotonic()
+                retry_after = replacement_retry_after.get(name, 0)
+
+                if current_time < retry_after:
+                    print(f"Replacement cooldown active for {name}.")
+                    continue
+
+                # Start cooldown immediately to prevent repeated attempts.
+                replacement_retry_after[name] = (
+                    current_time + replacement_retry_cooldown
+                )
+
+                replacement = None
+                new_name = None
+
+                try:
+                    print(f"Removing unhealthy worker {name}...")
+
+                    # Remove the unhealthy worker FIRST.
+                    # This prevents temporarily exceeding max replicas.
+                    docker_manager.remove_replica(name)
+
+                    replica_registry.remove(name)
+                    health_tracker.remove_replica(name)
+
+                    # Check actual running count after removal.
+                    actual_count = len(docker_manager.list_replicas())
+                    max_replicas = settings["replicas"]["max"]
+
+                    if actual_count >= max_replicas:
+                        print(
+                            "Replacement skipped: maximum replica "
+                            "limit already reached."
+                        )
+                        continue
+
+                    # Start replacement.
+                    replacement = docker_manager.start_replica()
+
+                    new_name = replacement["name"]
+                    new_address = replacement["address"]
+                    new_port = replacement["port"]
+
+                    print(f"Started replacement: {new_name}")
+
+                    # Verify replacement using YAML health interval.
+                    replacement_healthy = False
+
+                    for attempt in range(3):
+
+                        try:
+                            response = httpx.get(
+                                f"http://{new_address}:{new_port}/health",
+                                timeout=health_settings["timeout_seconds"]
+                            )
+
+                            if response.status_code == 200:
+                                replacement_healthy = True
+                                break
+
+                        except httpx.HTTPError:
+                            pass
+
+                        # Wait 3 seconds between attempts, as configured.
+                        if attempt < 2:
+                            time.sleep(
+                                health_settings["check_interval_seconds"]
+                            )
+
+                    if not replacement_healthy:
+                        raise ReplicaError(
+                            f"Replacement {new_name} failed health checks"
+                        )
+
+                    # Register only after successful health verification.
+                    replica_registry.register(
+                        new_name,
+                        new_address,
+                        new_port
+                    )
+
+                    replica_registry.set_health(new_name, True)
+
+                    print(f"Replacement {new_name} is healthy.")
+
+                    print(
+                        f"SELF-HEALING SUCCESS: "
+                        f"Replaced {name} with {new_name}"
+                    )
+
+                    send_event(
+                        "FAILURE",
+                        f"Replaced unhealthy replica {name} with {new_name}",
+                        {
+                            "old_replica": name,
+                            "new_replica": new_name
+                        }
+                    )
+
+                except ReplicaError as error:
+
+                    print(f"SELF-HEALING FAILED for {name}: {error}")
+
+                    # Clean up a failed replacement.
+                    if replacement is not None:
+
+                        replica_registry.remove(new_name)
+
+                        try:
+                            docker_manager.remove_replica(new_name)
+                            print(f"Cleaned up failed replacement: {new_name}")
+
+                        except ReplicaError:
+                            print(
+                                f"WARNING: Could not clean up {new_name}"
+                            )
 
 
 
 
         print(f"\n========== CYCLE {cycle_number} ==========")
 
-        
+
 
         # Gateway does not currently provide CPU metrics.
         # We will integrate real CPU usage later.
         cpu_percent = 0.0
 
-        
+
         # Handle zero running replicas. This is done if the initial bootstrapping fails due to failure of worker image building...Also if any worker crashes while run loop executes and it goes below min it restores it....
         if current_replicas < min_replicas:
 
@@ -280,6 +338,12 @@ def run_loop(stop_event=None) -> None:
 
             while current_replicas < min_replicas:
                 try:
+                  actual_count = len(docker_manager.list_replicas())
+                  max_replicas = settings["replicas"]["max"]
+
+                  if actual_count >= max_replicas:
+                    print("Recovery stopped: maximum replica limit reached.")
+                    break
                   info = docker_manager.start_replica()
 
                   replica_registry.register(
@@ -388,6 +452,14 @@ def run_loop(stop_event=None) -> None:
         if action == "scale_up":
 
             try:
+
+                actual_count = len(docker_manager.list_replicas())
+                max_replicas = settings["replicas"]["max"]
+
+                if actual_count >= max_replicas:
+                    raise ReplicaError(
+                        f"Maximum replica limit ({max_replicas}) reached"
+                    )
                 info = docker_manager.start_replica()
 
                 replica_registry.register(

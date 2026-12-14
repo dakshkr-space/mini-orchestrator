@@ -1,2 +1,62 @@
 {"id": "7ff60975", "type": "RESTART", "message": "Persistence test", "data": {"source": "test"}, "time": "2026-12-13T10:53:14.110694+00:00"}
 {"id": "9d6d3cc7", "type": "RESTART", "message": "Minimum replica recovery: started worker-11", "data": {"replica": "worker-11", "reason": "running replicas below minimum", "replicas": 1}, "time": "2026-12-13T10:55:58.768773+00:00"}
+{"id": "0f3c06cd", "type": "SCALE_UP", "message": "Started new replica: worker-12", "data": {"replica": "worker-12", "replicas": 2}, "time": "2026-12-13T14:45:54.143543+00:00"}
+{"id": "36618877", "type": "SCALE_DOWN", "message": "Removed replica: worker-12", "data": {"replica": "worker-12", "replicas": 1}, "time": "2026-12-13T14:47:40.750852+00:00"}
+{"id": "febe52b6", "type": "SCALE_UP", "message": "Started new replica: worker-12", "data": {"replica": "worker-12", "replicas": 2}, "time": "2026-12-13T14:49:09.557167+00:00"}
+{"id": "5afe8385", "type": "SCALE_DOWN", "message": "Removed replica: worker-17", "data": {"replica": "worker-17", "replicas": 6}, "time": "2026-12-13T14:50:24.256331+00:00"}
+{"id": "35784e59", "type": "FAILURE", "message": "Replaced unhealthy replica worker-11 with worker-20", "data": {"old_replica": "worker-11", "new_replica": "worker-20"}, "time": "2026-12-13T14:51:00.420987+00:00"}
+{"id": "4bc7e90b", "type": "SCALE_DOWN", "message": "Removed replica: worker-20", "data": {"replica": "worker-20", "replicas": 8}, "time": "2026-12-13T14:51:27.988418+00:00"}
+{"id": "b4a9308f", "type": "SCALE_DOWN", "message": "Removed replica: worker-19", "data": {"replica": "worker-19", "replicas": 7}, "time": "2026-12-13T14:52:32.644048+00:00"}
+{"id": "9c490ef2", "type": "SCALE_DOWN", "message": "Removed replica: worker-18", "data": {"replica": "worker-18", "replicas": 6}, "time": "2026-12-13T14:53:37.717481+00:00"}
+{"id": "45bc7a5b", "type": "SCALE_DOWN", "message": "Removed replica: worker-17", "data": {"replica": "worker-17", "replicas": 5}, "time": "2026-12-13T14:54:42.743459+00:00"}
+{"id": "af7f7978", "type": "SCALE_DOWN", "message": "Removed replica: worker-16", "data": {"replica": "worker-16", "replicas": 4}, "time": "2026-12-13T14:55:46.428271+00:00"}
+{"id": "e475f041", "type": "SCALE_DOWN", "message": "Removed replica: worker-15", "data": {"replica": "worker-15", "replicas": 3}, "time": "2026-12-13T14:56:50.071573+00:00"}
+{"id": "4dc44a06", "type": "SCALE_DOWN", "message": "Removed replica: worker-14", "data": {"replica": "worker-14", "replicas": 2}, "time": "2026-12-13T14:57:53.080116+00:00"}
+{"id": "daccbd43", "type": "SCALE_DOWN", "message": "Removed replica: worker-13", "data": {"replica": "worker-13", "replicas": 1}, "time": "2026-12-13T14:58:55.913209+00:00"}
+{"id": "ffdb6169", "type": "SCALE_DOWN", "message": "Removed replica: worker-12", "data": {"replica": "worker-12", "replicas": 1}, "time": "2026-12-13T16:03:43.981667+00:00"}
+{"id": "87270325", "type": "SCALE_UP", "message": "Started new replica: worker-12", "data": {"replica": "worker-12", "replicas": 2}, "time": "2026-12-13T16:14:54.739758+00:00"}
+{"id": "744e2232", "type": "SCALE_UP", "message": "Started new replica: worker-13", "data": {"replica": "worker-13", "replicas": 3}, "time": "2026-12-13T16:15:10.968265+00:00"}
+{"id": "d8a4108a", "type": "FAILURE", "message": "Replaced unhealthy replica worker-11 with worker-17", "data": {"old_replica": "worker-11", "new_replica": "worker-17"}, "time": "2026-12-13T16:16:11.217724+00:00"}
+{"id": "bb54d7de", "type": "SCALE_DOWN", "message": "Removed replica: worker-17", "data": {"replica": "worker-17", "replicas": 5}, "time": "2026-12-13T16:16:12.050253+00:00"}
+{"id": "51671c2d", "type": "SCALE_DOWN", "message": "Removed replica: worker-16", "data": {"replica": "worker-16", "replicas": 4}, "time": "2026-12-13T16:17:15.355725+00:00"}
+{"id": "2088c1f9", "type": "SCALE_DOWN", "message": "Removed replica: worker-15", "data": {"replica": "worker-15", "replicas": 3}, "time": "2026-12-13T16:18:18.154078+00:00"}
+{"id": "cde6a932", "type": "SCALE_DOWN", "message": "Removed replica: worker-14", "data": {"replica": "worker-14", "replicas": 2}, "time": "2026-12-13T16:19:20.452698+00:00"}
+{"id": "f74d4f78", "type": "SCALE_DOWN", "message": "Removed replica: worker-13", "data": {"replica": "worker-13", "replicas": 1}, "time": "2026-12-13T16:20:22.245818+00:00"}
+{"id": "271196a8", "type": "SCALE_UP", "message": "Started new replica: worker-11", "data": {"replica": "worker-11", "replicas": 2}, "time": "2026-12-13T16:37:38.103147+00:00"}
+{"id": "0950f1e5", "type": "SCALE_DOWN", "message": "Removed replica: worker-16", "data": {"replica": "worker-16", "replicas": 5}, "time": "2026-12-13T16:38:59.173569+00:00"}
+{"id": "bc491a8c", "type": "SCALE_DOWN", "message": "Removed replica: worker-22", "data": {"replica": "worker-22", "replicas": 11}, "time": "2026-12-13T16:40:05.725220+00:00"}
+{"id": "027db584", "type": "SCALE_DOWN", "message": "Removed replica: worker-28", "data": {"replica": "worker-28", "replicas": 17}, "time": "2026-12-13T16:41:12.228923+00:00"}
+{"id": "0203003d", "type": "SCALE_DOWN", "message": "Removed replica: worker-33", "data": {"replica": "worker-33", "replicas": 22}, "time": "2026-12-13T16:42:14.974222+00:00"}
+{"id": "2d4aff5b", "type": "SCALE_DOWN", "message": "Removed replica: worker-38", "data": {"replica": "worker-38", "replicas": 27}, "time": "2026-12-13T16:43:23.047073+00:00"}
+{"id": "58a83d04", "type": "SCALE_DOWN", "message": "Removed replica: worker-42", "data": {"replica": "worker-42", "replicas": 31}, "time": "2026-12-13T16:44:22.901031+00:00"}
+{"id": "f5cd0592", "type": "SCALE_DOWN", "message": "Removed replica: worker-46", "data": {"replica": "worker-46", "replicas": 35}, "time": "2026-12-13T16:45:23.751969+00:00"}
+{"id": "74913ef2", "type": "SCALE_DOWN", "message": "Removed replica: worker-50", "data": {"replica": "worker-50", "replicas": 39}, "time": "2026-12-13T16:46:33.051755+00:00"}
+{"id": "ace69972", "type": "SCALE_DOWN", "message": "Removed replica: worker-53", "data": {"replica": "worker-53", "replicas": 4}, "time": "2026-12-13T17:27:46.507371+00:00"}
+{"id": "b2320348", "type": "SCALE_DOWN", "message": "Removed replica: worker-52", "data": {"replica": "worker-52", "replicas": 3}, "time": "2026-12-13T17:28:49.722667+00:00"}
+{"id": "fb5816cf", "type": "SCALE_DOWN", "message": "Removed replica: worker-51", "data": {"replica": "worker-51", "replicas": 2}, "time": "2026-12-13T17:29:52.146445+00:00"}
+{"id": "17b8717d", "type": "SCALE_DOWN", "message": "Removed replica: worker-50", "data": {"replica": "worker-50", "replicas": 1}, "time": "2026-12-13T17:30:54.018142+00:00"}
+{"id": "f429a565", "type": "SCALE_UP", "message": "Started new replica: worker-11", "data": {"replica": "worker-11", "replicas": 2}, "time": "2026-12-13T17:41:35.110313+00:00"}
+{"id": "5b3a2a68", "type": "SCALE_DOWN", "message": "Removed replica: worker-49", "data": {"replica": "worker-49", "replicas": 1}, "time": "2026-12-13T17:43:25.699164+00:00"}
+{"id": "e64407d9", "type": "RESTART", "message": "Minimum replica recovery: started worker-12", "data": {"replica": "worker-12", "reason": "running replicas below minimum", "replicas": 1}, "time": "2026-12-13T17:44:22.190813+00:00"}
+{"id": "8d1f3080", "type": "SCALE_UP", "message": "Started new replica: worker-14", "data": {"replica": "worker-14", "replicas": 2}, "time": "2026-12-14T16:18:21.679777+00:00"}
+{"id": "de9391a4", "type": "SCALE_DOWN", "message": "Removed replica: worker-19", "data": {"replica": "worker-19", "replicas": 6}, "time": "2026-12-14T16:19:51.948637+00:00"}
+{"id": "3775e694", "type": "FAILURE", "message": "Replaced unhealthy replica worker-13 with worker-22", "data": {"old_replica": "worker-13", "new_replica": "worker-22"}, "time": "2026-12-14T16:20:27.072037+00:00"}
+{"id": "3dfe25f2", "type": "SCALE_DOWN", "message": "Removed replica: worker-22", "data": {"replica": "worker-22", "replicas": 8}, "time": "2026-12-14T16:20:55.143278+00:00"}
+{"id": "648fb95c", "type": "SCALE_DOWN", "message": "Removed replica: worker-21", "data": {"replica": "worker-21", "replicas": 7}, "time": "2026-12-14T16:22:00.225083+00:00"}
+{"id": "b7c55123", "type": "SCALE_DOWN", "message": "Removed replica: worker-20", "data": {"replica": "worker-20", "replicas": 6}, "time": "2026-12-14T16:23:05.354019+00:00"}
+{"id": "68510ddb", "type": "SCALE_DOWN", "message": "Removed replica: worker-18", "data": {"replica": "worker-18", "replicas": 4}, "time": "2026-12-14T17:01:03.787278+00:00"}
+{"id": "0e6e1bb7", "type": "SCALE_DOWN", "message": "Removed replica: worker-17", "data": {"replica": "worker-17", "replicas": 3}, "time": "2026-12-14T17:02:06.539583+00:00"}
+{"id": "353f9b80", "type": "SCALE_DOWN", "message": "Removed replica: worker-16", "data": {"replica": "worker-16", "replicas": 2}, "time": "2026-12-14T17:03:08.808852+00:00"}
+{"id": "32a5ffe4", "type": "SCALE_DOWN", "message": "Removed replica: worker-15", "data": {"replica": "worker-15", "replicas": 1}, "time": "2026-12-14T17:04:10.886400+00:00"}
+{"id": "8bc39195", "type": "FAILURE", "message": "Replaced unhealthy replica worker-14 with worker-13", "data": {"old_replica": "worker-14", "new_replica": "worker-13"}, "time": "2026-12-14T17:07:47.700630+00:00"}
+{"id": "0c697941", "type": "SCALE_UP", "message": "Started new replica: worker-14", "data": {"replica": "worker-14", "replicas": 2}, "time": "2026-12-14T17:22:26.008922+00:00"}
+{"id": "5b3761a9", "type": "SCALE_UP", "message": "Started new replica: worker-15", "data": {"replica": "worker-15", "replicas": 3}, "time": "2026-12-14T17:22:41.932270+00:00"}
+{"id": "a73add9b", "type": "FAILURE", "message": "Replaced unhealthy replica worker-13 with worker-13", "data": {"old_replica": "worker-13", "new_replica": "worker-13"}, "time": "2026-12-14T17:24:45.448641+00:00"}
+{"id": "fb1eebd2", "type": "FAILURE", "message": "Replaced unhealthy replica worker-14 with worker-14", "data": {"old_replica": "worker-14", "new_replica": "worker-14"}, "time": "2026-12-14T17:26:47.781128+00:00"}
+{"id": "5b6f40d6", "type": "SCALE_DOWN", "message": "Removed replica: worker-15", "data": {"replica": "worker-15", "replicas": 2}, "time": "2026-12-14T17:29:18.068781+00:00"}
+{"id": "803a3e9c", "type": "SCALE_DOWN", "message": "Removed replica: worker-14", "data": {"replica": "worker-14", "replicas": 1}, "time": "2026-12-14T17:30:19.685018+00:00"}
+{"id": "fcc465db", "type": "RESTART", "message": "Minimum replica recovery: started worker-14", "data": {"replica": "worker-14", "reason": "running replicas below minimum", "replicas": 1}, "time": "2026-12-14T20:32:41.731770+00:00"}
+{"id": "2770a8b8", "type": "SCALE_UP", "message": "Started new replica: worker-15", "data": {"replica": "worker-15", "replicas": 2}, "time": "2026-12-14T20:34:03.701178+00:00"}
+{"id": "773970f2", "type": "SCALE_UP", "message": "Started new replica: worker-16", "data": {"replica": "worker-16", "replicas": 3}, "time": "2026-12-14T20:34:19.814126+00:00"}
+{"id": "0ab0d14d", "type": "FAILURE", "message": "Replaced unhealthy replica worker-14 with worker-14", "data": {"old_replica": "worker-14", "new_replica": "worker-14"}, "time": "2026-12-14T20:36:07.272689+00:00"}
+{"id": "d04c1432", "type": "SCALE_DOWN", "message": "Removed replica: worker-16", "data": {"replica": "worker-16", "replicas": 2}, "time": "2026-12-14T20:37:20.034603+00:00"}
