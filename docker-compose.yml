@@ -1,10 +1,12 @@
-# Starts the supporting services. Worker replicas are NOT listed here:
+ 
 # the controller creates them at runtime (image worker:latest, built by scripts/start.sh).
 services:
   events:
     build: {context: ., dockerfile: events/Dockerfile}
     container_name: events
     ports: ["8003:8003"]
+    volumes:
+      - ./events/data:/app/events/data
     networks: [orchestrator-net]
 
   gateway:
