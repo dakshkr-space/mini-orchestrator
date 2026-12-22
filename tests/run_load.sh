@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Usage: bash tests/run_load.sh low|medium|high
-# Runs one repeatable load scenario and saves CSV results to tests/results/.
-# Needs the stack running (bash scripts/start.sh) and the venv active.
 set -euo pipefail
 
 HOST="${HOST:-http://localhost:8080}"

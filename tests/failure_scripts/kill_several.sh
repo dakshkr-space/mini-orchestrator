@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Kills N worker containers at once (default 2) to test recovery from multiple failures.
-# Usage: bash tests/failure_scripts/kill_several.sh [N]
 set -euo pipefail
 
 N="${1:-2}"

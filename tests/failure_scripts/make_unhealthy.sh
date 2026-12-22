@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Makes one worker's /health return 500 by calling POST /fail inside the container.
-# Usage: bash tests/failure_scripts/make_unhealthy.sh [container-name]
-# To undo by hand: use /recover instead of /fail below.
 set -euo pipefail
 
 TARGET="${1:-$(docker ps --filter label=app=worker --format '{{.Names}}' | head -1)}"
