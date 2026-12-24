@@ -1,100 +1,80 @@
 # Test Results
 
-Branch tested: `tomoshi67/local-integration` (local merge of `antar/controller`, `suraj/gateway`,
-`steve/events`, `steve/dashboard` on top of `tomoshi67/testing`).
-Date: 2026-12-08. Nothing from this branch is pushed.
+Branch tested: `tomoshi67/local-integration` (local merge of `antar/controller`,
+`steve/dashboard` and `tomoshi67/testing`).
+First round: 2026-12-12. Re-test after the controller health fix: 2026-12-15.
+Machine: local laptop (WSL Ubuntu), Docker Compose.
+Load tool: Locust (`tests/locustfile.py`, 40 users, about 130 requests per second).
 
-| # | Test | Expected | Actual | Pass/Fail | Evidence |
-|---|------|----------|--------|-----------|----------|
-| 1 | Scale up | 1 to 5 replicas under high load, never above 5 | No worker container is ever created, so the replica count stays at 0 | Blocked | `logs/2026-12-08_integration_smoke.txt` |
-| 2 | Scale down | Drops to 1 after 60 s of low load, never below 1 | Nothing to scale down: 0 replicas | Blocked | `logs/2026-12-08_integration_smoke.txt` |
-| 3 | Routing | Per-replica requests within about 20% | Gateway has no replica list, answers 503 to every request | Blocked | `logs/2026-12-08_integration_smoke.txt` |
-| 4 | Self-healing | Replaced within about 30 s, gateway keeps serving | No replica to stop or replace | Blocked | `logs/2026-12-08_integration_smoke.txt` |
-| 5 | Failure isolation | Unhealthy replica gets 0 new requests, failures near 0% | No replica to make unhealthy | Blocked | `logs/2026-12-08_integration_smoke.txt` |
+Baseline before any test: the controller started `worker-1` by itself, the health check
+marked it healthy, and `/api/work` answered 200.
 
-Blocked means the test could not be run because of missing code in two other parts, not because
-the test failed. Re-run all five once the two blockers below are fixed.
+## Summary
 
-## Integration smoke test (2026-12-08) - what was actually verified
-
-Run with `bash scripts/start.sh`, after 20 s:
-
-| Check | Result |
-|-------|--------|
-| `docker ps` | 4 containers up: controller, gateway, events, dashboard |
-| `GET localhost:8501/health` | `{"status":"ok"}` |
-| `GET localhost:8501/api/summary` | JSON with zeros: `desired 0`, `actual 0`, `replicas []`, `rps 0.0`, `events []` |
-| `GET localhost:9000/status` | `{"desired":0,"actual":0,"replicas":[]}` |
-| `GET localhost:9000/replicas` | `[]` |
-| `GET localhost:8080/api/work` | `503 {"error":"no healthy replicas"}` |
-| `docker ps --filter label=app=worker` | empty - no workers created |
-| `dashboard` container | OK after adding fastapi, uvicorn, httpx to `dashboard/requirements.txt` and starting it with uvicorn |
-
-Code health on the same merged tree: `ruff check .` passes, `pytest tests/unit events/tests
-controller` gives 18 passed.
+| # | Test | Expected | Actual | Result |
+|---|------|----------|--------|--------|
+| 1 | Scale up | 1 to 5 replicas, never above 5 | 1 to 5 in about 40 s, stopped at 5 | PASS |
+| 2 | Scale down | Back to 1, never below 1 | 5 to 1, one step per minute, stopped at 1 | PASS |
+| 3 | Routing | Per-replica share within about 20% | 5 workers got 260, 261, 260, 260, 260 requests in 10 s | PASS |
+| 4 | Self-healing | Dead worker removed and replaced quickly | Round one: stale worker stayed 70 s (FAIL). After fix: replaced in under 5 s, 0 failed requests | PASS (after fix) |
+| 5 | Failure isolation | Stuck worker gets no traffic, errors near 0 | Removed in 10 s and replaced, 0 failed requests from the client | PASS (with a caveat) |
 
 ## Before / after numbers
+
 | Test | Replicas before | Replicas after | Avg latency before (ms) | Avg latency after (ms) | p95 after (ms) |
 |------|-----------------|----------------|-------------------------|------------------------|----------------|
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
-| 4 | | | | | |
-| 5 | | | | | |
+| 1 | 1 | 5 | 0.0 (idle, no load) | 4.7 | 7 |
+| 2 | 5 | 1 | 4.7 (under load) | 0.0 (idle) | 0.0 (idle) |
+| 3 | 5 | 5 | 4.7 | 2.7 | 4.5 |
+| 4 (round one) | 5 | 5 (no change) | 4.7 | 101 | 230 (max 10 006) |
+| 4 (after fix) | 5 | 5 (worker-6 replaces worker-5) | 4.7 | 4.7 | 7 (max 150) |
+| 5 | 2 | 4 (replacement + scale up) | 45 | 215 | 520 (max 10 217) |
 
-## Blockers
+## Details
 
-1. **Controller does not run its control loop.** The container starts `controller/api.py` (still the
-   starter: `/replicas` returns `[]`, `/status` returns zeros). The observe-decide-act loop is in
-   `controller/main.py` and is never started; it also uses `get_fake_metrics()` instead of reading the
-   gateway and calling `DockerManager`. Owner: Antar.
-2. **`docker_manager/manager.py` is still all `raise NotImplementedError`.** No code can create,
-   list or inspect a worker container. Owner: Member 2 (nothing pushed yet).
+### Test 1 - scale up (PASS)
+Load: 40 users, 180 s. Replicas went 1, 2, 3, 4, 5 between 12:22:01 and 12:22:42.
+The count never went above 5. 16 565 requests, 0 failed, average 4.7 ms, p95 7 ms,
+about 127 requests per second.
 
-Consequence for testing: the gateway asks the controller for the healthy replica list every 1-2 s,
-gets an empty list, and answers `503 {"error":"no healthy replicas"}` on every `/api/work` request.
-Load tests will show 100% failures until blocker 1 and 2 are fixed. Do not change the test scripts to
-hide this.
+### Test 2 - scale down (PASS)
+Load stopped. First drop 5 to 4 at 12:23:58, then one replica per minute (the 60 s
+cooldown), down to 1. The count never went below 1.
 
-## Notes and issues found
-- Merging `antar/controller`, `suraj/gateway`, `steve/events` and `steve/dashboard` into
-  `tomoshi67/testing` produced no conflicts. (`steve/events` comes in with `steve/dashboard`, which
-  contains that commit, so it is not listed separately by git.)
-- Dashboard container used to crash with `ModuleNotFoundError: No module named 'httpx'`: `dashboard/app.py`
-  is now a FastAPI app but `dashboard/requirements.txt` only listed streamlit and requests, and the
-  Dockerfile still started it with `streamlit run`. Fixed locally with `fastapi`, `uvicorn`, `httpx`
-  in requirements and `uvicorn dashboard.app:app --host 0.0.0.0 --port 8501` as the command. Owner:
-  Member 4 / DevOps - needs to be fixed on their branch too.
-- `tests/results/` all five tests stay "Blocked" until both blockers are fixed; then re-run in the
-  order of TEST_PLAN.md (1, 2, 3, 4, 5).
+### Test 3 - routing (PASS)
+Load running, 5 replicas. In the last 10 s window at 12:31:12:
+worker-1 260, worker-2 261, worker-3 260, worker-4 260, worker-5 260.
+Even split, well inside the 20% rule. Average latency 2.7 ms, p95 4.5 ms.
 
-## Update 2026-12-09 - Member 2's worker branch landed
+### Test 4 - self-healing
 
-- `bhanu/worker-dockermanager` pushed: `DockerManager` (start/stop/remove/list/inspect/CPU stats),
-  worker API with `/health`, `/fail`, `/recover`, `/burn`, and `worker/Dockerfile`.
-- Verified on that branch: `pytest docker_manager/tests` -> 20 passed, `ruff` clean.
-- `scripts/start.sh` already builds `worker:latest`, so no infrastructure change is needed.
-- **Blocker 2 is now resolved in code.** Blocker 1 stands: the controller container still starts
-  `controller/api.py`, and `controller/main.py` still uses `get_fake_metrics()` and never calls
-  `DockerManager`. Scaling therefore still cannot be tested.
-- Five tests remain Blocked. They can all run as soon as the controller loop is wired to the
-  gateway metrics and `DockerManager`. Owner: Antar.
+#### Round one, before the fix (FAIL)
+5 replicas, load running. `docker stop worker-1` at 12:44:54.
+- `worker-1` stayed in `/replicas` for the whole observation (70 s).
+- No replacement container was started.
+- A new `worker-5` appeared at 12:45:10, but that was scale-up (130 rps over 4 workers),
+  not healing. The stopped worker was still counted as healthy.
+- The gateway kept sending traffic to the dead worker: p95 230 ms, 98th percentile 1100 ms,
+  maximum 10 006 ms. Average latency went from 4.7 ms to 101 ms.
+- Client side: 0 failed requests, because the gateway retried.
 
-## Replica lifecycle verified against Docker (2026-12-09)
+Cause: the health loop in `controller/main.py` iterates `docker_manager.list_replicas()`.
+That function lists only running containers, so a stopped worker is never checked, never
+marked unhealthy, and never removed from the registry.
+Fix by the owner (Antar), commit `c3eace8 "Resolved health monitoring issues"`: each
+controller cycle compares the running Docker workers with `replica_registry`, removes
+stale names, and registers missing ones.
 
-`python -m docker_manager.demo` on the merged tree:
-
-| Step | Result |
-|---|---|
-| Start | `worker-1` created, status `running`, host port 32771 |
-| Inspect | `running: true`, `exit_code: 0` |
-| CPU | 0.1% |
-| List | 1 replica returned |
-| Stop | `is_running -> false` |
-| Remove | 0 replicas returned |
-
-Full output: `logs/2026-12-09_docker_manager_demo.txt`.
-
-Replicas can genuinely be created, measured and destroyed on real Docker. What is still missing is
-only the controller calling `DockerManager`, so tests 1-5 stay Blocked until the loop is wired - but
-no longer because the container layer is a stub. DockerManager unit tests: 20 passed, ruff clean.
+#### Re-test after the fix (PASS), 2026-12-15
+Fresh stack on the merged branch. The running controller container contains the fix
+(`/app/controller/main.py:134`, `REMOVING STALE REPLICA FROM REGISTRY`).
+Load: 40 users, 240 s, 5 workers. `docker stop worker-5` at 03:12:09.
+- `worker-5` left `/replicas` and `worker-6` took its place between 03:12:06 and 03:12:11,
+  so under 5 s.
+- Controller log: `REMOVING STALE REPLICA FROM REGISTRY: worker-5`.
+- The count stayed at 5 the whole time. It never went above 5.
+- `/replicas` at 03:12:26 and 03:13:12: worker-1, 2, 3, 4, 6, all healthy.
+- Locust: 30 955 requests, 0 failed, average 4.7 ms, p95 7 ms, maximum 150 ms,
+  about 129 requests per second.
+- Gateway at about 03:12:2x: 130.7 requests per second, average 2.62 ms, p95 4.47 ms.
+  `total_errors` was 106 of 20 980 requests (0.5%). Locust saw 0 failed requests.
