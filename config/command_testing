@@ -34,7 +34,7 @@ def send_request():
     except Exception:
         return False
 
-print("Starting 1-minute traffic generation...")
+print("Starting 5-minute traffic generation...")
 
 with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
     while time.time() - start_time < DURATION:
@@ -43,7 +43,7 @@ with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
         failed += len(results) - sum(results)
 
 print("\n========== TRAFFIC SUMMARY ==========")
-print("Duration: 60 seconds")
+print("Duration: 300 seconds (5 minutes)")
 print("Successful requests:", successful)
 print("Failed requests:", failed)
 print("Total requests:", successful + failed)
