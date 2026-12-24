@@ -1,5 +1,10 @@
-"""Load scenarios - Owner: Member 5. Run: locust -f tests/locustfile.py --host http://localhost:8080"""
+import os
+import random
+
 from locust import HttpUser, between, task
+
+BURN_MS = int(os.getenv("BURN_MS", "0"))
+BURN_CHANCE = 0.1
 
 
 class User(HttpUser):
@@ -8,3 +13,5 @@ class User(HttpUser):
     @task
     def work(self):
         self.client.get("/api/work")
+        if BURN_MS and random.random() < BURN_CHANCE:
+            self.client.get(f"/burn?ms={BURN_MS}", name="/burn")

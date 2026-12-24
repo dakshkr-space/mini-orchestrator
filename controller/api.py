@@ -1,7 +1,50 @@
-"""Controller status API - Owner: Antar. STARTER: returns empty data so other parts can connect."""
+"""Controller status API - Owner: Antar."""
+
+import threading
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="controller")
+from config.loader import load_settings
+from controller.main import run_loop
+from controller.registry import replica_registry
+
+# Create a stop signal for the background thread.
+stop_event = threading.Event()
+
+# Variable to store our background thread.
+control_thread = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global control_thread
+
+    print("Starting Controller background thread...")
+
+    # Create the background thread.
+    control_thread = threading.Thread(
+        target=run_loop,
+        args=(stop_event,),
+        daemon=True
+    )
+
+    # Start the thread.
+    control_thread.start()
+
+    yield  
+    #this pauses the lifespan function but run loop executes independently 
+
+
+    # Signal the thread to stop.
+    print("Stopping Controller background thread...")
+    stop_event.set()
+
+    # Wait for the thread to finish.
+    control_thread.join(timeout=10)
+
+
+app = FastAPI(title="controller", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -11,9 +54,19 @@ def health():
 
 @app.get("/replicas")
 def replicas():
-    return []  # later: healthy replicas as [{"name":..., "address":..., "port":...}]
+    """Return only healthy workers to the Gateway."""
+
+    return replica_registry.get_healthy()
 
 
 @app.get("/status")
 def status():
-    return {"desired": 0, "actual": 0, "replicas": []}
+    """Return information about all registered workers."""
+    settings = load_settings()
+    all_replicas = replica_registry.get_all()
+
+    return {
+        "desired": settings["replicas"]["min"],
+        "actual": len(all_replicas),
+        "replicas": all_replicas
+    }

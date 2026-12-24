@@ -1,10 +1,25 @@
-"""Events service - Owner: Member 4. STARTER: in-memory only (move to store.py / file / SQLite)."""
-from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import FastAPI
+from pydantic import BaseModel, field_validator
+
+from events import store
 
 app = FastAPI(title="events")
-_events: list[dict] = []
+
+
+class EventIn(BaseModel):
+    type: str
+    message: str
+    data: Any = None
+
+    @field_validator("type")
+    @classmethod
+    def check_type(cls, value):
+        value = value.strip().upper()
+        if value not in store.ALLOWED_TYPES:
+            raise ValueError(f"type must be one of {store.ALLOWED_TYPES}")
+        return value
 
 
 @app.get("/health")
@@ -13,13 +28,13 @@ def health():
 
 
 @app.post("/events")
-def add_event(event: dict):
-    event["time"] = datetime.now(UTC).isoformat()
-    _events.append(event)
-    return event
+def add_event(event: EventIn):
+    return store.log_event(event.type, event.message, event.data)
 
 
 @app.get("/events")
-def list_events(type: str | None = None, limit: int = 100):
-    items = [e for e in _events if type is None or e.get("type") == type]
-    return items[-limit:]
+def list_events(type: str | None = None, limit: int = 50):
+    if type is not None:
+        type = type.strip().upper()
+    limit = max(1, min(limit, 500))
+    return store.get_events(type, limit)
