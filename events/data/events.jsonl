@@ -60,3 +60,4 @@
 {"id": "773970f2", "type": "SCALE_UP", "message": "Started new replica: worker-16", "data": {"replica": "worker-16", "replicas": 3}, "time": "2026-12-14T20:34:19.814126+00:00"}
 {"id": "0ab0d14d", "type": "FAILURE", "message": "Replaced unhealthy replica worker-14 with worker-14", "data": {"old_replica": "worker-14", "new_replica": "worker-14"}, "time": "2026-12-14T20:36:07.272689+00:00"}
 {"id": "d04c1432", "type": "SCALE_DOWN", "message": "Removed replica: worker-16", "data": {"replica": "worker-16", "replicas": 2}, "time": "2026-12-14T20:37:20.034603+00:00"}
+{"id": "19f916d5", "type": "SCALE_DOWN", "message": "Removed replica: worker-15", "data": {"replica": "worker-15", "replicas": 1}, "time": "2026-12-14T20:38:21.863866+00:00"}
